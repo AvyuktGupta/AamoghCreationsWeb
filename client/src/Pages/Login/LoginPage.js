@@ -1,8 +1,10 @@
 import usePasswordValidation from '../../hooks/usePasswordValidation';
 import './LoginPage.css';
 import React, { useState, useEffect } from 'react';
+import Navbar from '../../Compnent/Navbar/Navbar';
 
 function LoginPage() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
   const [form, setForm] = useState({
     name: '',
@@ -100,78 +102,81 @@ useEffect(() => {
 }, []);
 
   return (
-    <div className="login-container">
-      {isSignUp ? (
-        <>
-          <h2>Sign Up</h2>
-          <form className="login-form" onSubmit={handleSignUp}>
-            <div>
-              <label>Name:</label>
-              <input type="text" name="name" value={form.name} onChange={handleChange} required />
-            </div>
-            <div>
-              <label>Email:</label>
-              <input type="email" name="email" value={form.email} onChange={handleChange} required />
-            </div>
-            <div>
-              <label>Password:</label>
-              <input type="password" name="password" value={form.password} onChange={handleChange} required />
-              {/* Show password validation errors */}
-              {passwordErrors.length > 0 && (
-                <ul className="login-error" style={{ margin: 0, paddingLeft: 20 }}>
-                  {passwordErrors.map((err, idx) => (
-                    <li key={idx}>{err}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div>
-              <label>Confirm Password:</label>
-              <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} required />
-            </div>
-            <button type="submit">Sign Up</button>
-          </form>
-          <p style={{ textAlign: 'center', marginTop: 10 }}>
-            Already have an account?{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setIsSignUp(false)}
-            >
-              Log In
-            </button>
-          </p>
-        </>
-      ) : (
+    <>
+      <Navbar />
+      <div className="login-container">
+        {isSignUp ? (
+          <>
+            <h2>Sign Up</h2>
+            <form className="login-form" onSubmit={handleSignUp}>
+              <div>
+                <label>Name:</label>
+                <input type="text" name="name" value={form.name} onChange={handleChange} required />
+              </div>
+              <div>
+                <label>Email:</label>
+                <input type="email" name="email" value={form.email} onChange={handleChange} required />
+              </div>
+              <div>
+                <label>Password:</label>
+                <input type="password" name="password" value={form.password} onChange={handleChange} required />
+                {/* Show password validation errors */}
+                {passwordErrors.length > 0 && (
+                  <ul className="login-error" style={{ margin: 0, paddingLeft: 20 }}>
+                    {passwordErrors.map((err, idx) => (
+                      <li key={idx}>{err}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <label>Confirm Password:</label>
+                <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} required />
+              </div>
+              <button type="submit">Sign Up</button>
+            </form>
+            <p style={{ textAlign: 'center', marginTop: 10 }}>
+              Already have an account?{' '}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setIsSignUp(false)}
+              >
+                Log In
+              </button>
+            </p>
+          </>
+        ) : (
 
-        <>
-          <h2>Log In</h2>
-          <form className="login-form" onSubmit={handleLogin}>
-            <div>
-              <label>Email:</label>
-              <input type="email" name="email" value={form.email} onChange={handleChange} required />
-            </div>
-            <div>
-              <label>Password:</label>
-              <input type="password" name="password" value={form.password} onChange={handleChange} required />
-            </div>
-            <button type="submit">Log In</button>
-          </form>
-          <p style={{ textAlign: 'center', marginTop: 10 }}>
-            Don't have an account?{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setIsSignUp(true)}
-            >
-              Sign Up
-            </button>
-          </p>
-        </>
-      )}
-      {error && <div className="login-error">{error}</div>}
-      {success && <div className="login-success">{success}</div>}
-    </div>
+          <>
+            <h2>Log In</h2>
+            <form className="login-form" onSubmit={handleLogin}>
+              <div>
+                <label>Email:</label>
+                <input type="email" name="email" value={form.email} onChange={handleChange} required />
+              </div>
+              <div>
+                <label>Password:</label>
+                <input type="password" name="password" value={form.password} onChange={handleChange} required />
+              </div>
+              <button type="submit">Log In</button>
+            </form>
+            <p style={{ textAlign: 'center', marginTop: 10 }}>
+              Don't have an account?{' '}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setIsSignUp(true)}
+              >
+                Sign Up
+              </button>
+            </p>
+          </>
+        )}
+        {error && <div className="login-error">{error}</div>}
+        {success && <div className="login-success">{success}</div>}
+      </div>
+    </>
   );
 };
 

@@ -5,6 +5,28 @@ require('dotenv').config();
 const pool = require('./db');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
+
+// Ensure database schema is ready (safe to run multiple times)
+const ensureSchema = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT,
+      price NUMERIC(10,2) NOT NULL DEFAULT 0,
+      image_url TEXT,
+      category TEXT,
+      best_seller BOOLEAN DEFAULT false
+    )
+  `);
+
+  await pool.query(
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS best_seller BOOLEAN DEFAULT false`
+  );
+
+  await pool.query(`UPDATE products SET best_seller = false WHERE best_seller IS NULL`);
+};
 
 const app = express();
 app.use(cors());
@@ -26,10 +48,6 @@ app.get('/api/test-db', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
-
 app.post('/api/signup', async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -48,6 +66,19 @@ app.post('/api/signup', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Start server only after schema is ensured
+(async () => {
+  try {
+    await ensureSchema();
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error('Failed to start server', err);
+    process.exit(1);
+  }
+})();
 
 app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
@@ -79,17 +110,26 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
+// Helper to coerce truthy/falsey values coming from multipart bodies
+const parseBoolean = (value, fallback = false) => {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  const normalized = String(value).toLowerCase();
+  return normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on';
+};
+
 // Serve the uploads folder statically
 app.use('/uploads', express.static('uploads'));
 
 // Add product endpoint with image upload
 app.post('/api/products', upload.single('image'), async (req, res) => {
-  const { name, description, price, category } = req.body;
+  const { name, description, price, category, best_seller } = req.body;
   const image_url = req.file ? `/uploads/${req.file.filename}` : '';
+  const isBestSeller = parseBoolean(best_seller, false);
   try {
     await pool.query(
-      'INSERT INTO products (name, description, price, image_url, category) VALUES ($1, $2, $3, $4, $5)',
-      [name, description, price, image_url, category]
+      'INSERT INTO products (name, description, price, image_url, category, best_seller) VALUES ($1, $2, $3, $4, $5, $6)',
+      [name, description, price, image_url, category, isBestSeller]
     );
     res.status(201).json({ message: 'Product added successfully' });
   } catch (err) {
@@ -128,6 +168,76 @@ app.get('/api/products/:id', async (req, res) => {
       return res.status(404).json({ error: 'Product not found' });
     }
     res.json({ product: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update an existing product (optionally replacing image)
+app.put('/api/products/:id', upload.single('image'), async (req, res) => {
+  const { id } = req.params;
+  const { name, description, price, category, best_seller } = req.body;
+
+  try {
+    const existing = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const current = existing.rows[0];
+    const image_url = req.file ? `/uploads/${req.file.filename}` : current.image_url;
+    const isBestSeller = parseBoolean(best_seller, current.best_seller);
+
+    await pool.query(
+      'UPDATE products SET name = $1, description = $2, price = $3, category = $4, image_url = $5, best_seller = $6 WHERE id = $7',
+      [name, description, price, category, image_url, isBestSeller, id]
+    );
+
+    res.json({ message: 'Product updated successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update only the best_seller flag (JSON body)
+app.patch('/api/products/:id/best-seller', async (req, res) => {
+  const { id } = req.params;
+  const { best_seller } = req.body;
+
+  try {
+    const existing = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const isBestSeller = parseBoolean(best_seller, existing.rows[0].best_seller);
+    await pool.query('UPDATE products SET best_seller = $1 WHERE id = $2', [isBestSeller, id]);
+    res.json({ message: 'Best seller flag updated', best_seller: isBestSeller });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a product
+app.delete('/api/products/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const existing = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    // Attempt to remove image file if it exists
+    const imagePath = existing.rows[0].image_url;
+    if (imagePath) {
+      const absolutePath = path.join(__dirname, imagePath.replace(/^\//, ''));
+      fs.unlink(absolutePath, () => {
+        // ignore unlink errors to avoid blocking response
+      });
+    }
+
+    await pool.query('DELETE FROM products WHERE id = $1', [id]);
+    res.json({ message: 'Product deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
