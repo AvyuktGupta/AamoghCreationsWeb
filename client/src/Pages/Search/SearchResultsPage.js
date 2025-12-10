@@ -67,38 +67,38 @@ function SearchResultsPage() {
           <div className="search-status">No products match your search.</div>
         ) : (
           <div className="products-grid">
-            {filteredProducts.map((product) => (
-              <Link to={`/product/${product.id}`} key={product.id} className="product-link">
-                <div className="product-card">
-                  <img
-                    src={
-                      product.image_url
-                        ? `http://localhost:5000${product.image_url}`
-                        : 'https://via.placeholder.com/260x180?text=No+Image'
-                    }
-                    alt={product.name}
-                  />
-                  <h3>{product.name}</h3>
-                  <p>{product.description}</p>
-                  <span>₹{product.price}</span>
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      addToCart({
-                        id: product.id,
-                        name: product.name,
-                        price: product.price,
-                        image: product.image_url
-                          ? `http://localhost:5000${product.image_url}`
-                          : 'https://via.placeholder.com/80',
-                      });
-                    }}
-                  >
-                    Add to Cart
-                  </button>
-                </div>
-              </Link>
-            ))}
+            {filteredProducts.map((product) => {
+              const productImage = product.images && product.images.length > 0
+                ? product.images[0]
+                : product.image_url || '';
+              const imageUrl = productImage
+                ? `http://localhost:5000${productImage}`
+                : 'https://via.placeholder.com/260x180?text=No+Image';
+              
+              return (
+                <Link to={`/product/${product.id}`} key={product.id} className="product-link">
+                  <div className="product-card">
+                    <img src={imageUrl} alt={product.name} />
+                    <h3>{product.name}</h3>
+                    <p>{product.description}</p>
+                    <span>₹{product.price}</span>
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        addToCart({
+                          id: product.id,
+                          name: product.name,
+                          price: product.price,
+                          image: imageUrl,
+                        });
+                      }}
+                    >
+                      Add to Cart
+                    </button>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </main>
@@ -107,4 +107,3 @@ function SearchResultsPage() {
 }
 
 export default SearchResultsPage;
-

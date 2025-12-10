@@ -1,10 +1,9 @@
 import usePasswordValidation from '../../hooks/usePasswordValidation';
 import './LoginPage.css';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Navbar from '../../Compnent/Navbar/Navbar';
 
 function LoginPage() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
   const [form, setForm] = useState({
     name: '',
@@ -86,21 +85,6 @@ function LoginPage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('user');
-    window.dispatchEvent(new Event('storage')); // This will trigger the HomePage effect
-  };
-
-  
-
-useEffect(() => {
-  const handleStorage = () => {
-    setIsLoggedIn(!!localStorage.getItem('user'));
-  };
-  window.addEventListener('storage', handleStorage);
-  return () => window.removeEventListener('storage', handleStorage);
-}, []);
-
   return (
     <>
       <Navbar />
@@ -178,7 +162,6 @@ useEffect(() => {
       </div>
     </>
   );
-};
-
+}
 
 export default LoginPage;

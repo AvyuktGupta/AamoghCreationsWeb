@@ -21,11 +21,14 @@ const ensureSchema = async () => {
     )
   `);
 
-  await pool.query(
-    `ALTER TABLE products ADD COLUMN IF NOT EXISTS best_seller BOOLEAN DEFAULT false`
-  );
-
-  await pool.query(`UPDATE products SET best_seller = false WHERE best_seller IS NULL`);
+  // Create product_images table
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS product_images (
+      id SERIAL PRIMARY KEY,
+      product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      image_url TEXT NOT NULL
+    )
+  `);
 };
 
 const app = express();
@@ -97,8 +100,6 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-const bcrypt = require('bcrypt');
-
 // Set up storage for uploaded files
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -121,26 +122,101 @@ const parseBoolean = (value, fallback = false) => {
 // Serve the uploads folder statically
 app.use('/uploads', express.static('uploads'));
 
-// Add product endpoint with image upload
-app.post('/api/products', upload.single('image'), async (req, res) => {
+// Add product endpoint with multiple image uploads
+app.post('/api/products', upload.array('images', 10), async (req, res) => {
   const { name, description, price, category, best_seller } = req.body;
-  const image_url = req.file ? `/uploads/${req.file.filename}` : '';
   const isBestSeller = parseBoolean(best_seller, false);
+  const client = await pool.connect();
   try {
-    await pool.query(
-      'INSERT INTO products (name, description, price, image_url, category, best_seller) VALUES ($1, $2, $3, $4, $5, $6)',
-      [name, description, price, image_url, category, isBestSeller]
+    await client.query('BEGIN');
+    const insertResult = await client.query(
+      'INSERT INTO products (name, description, price, category, best_seller) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [name, description, price, category, isBestSeller]
     );
+    const productId = insertResult.rows[0].id;
+    if (req.files && req.files.length) {
+      for (const file of req.files) {
+        await client.query(
+          'INSERT INTO product_images (product_id, image_url) VALUES ($1, $2)',
+          [productId, `/uploads/${file.filename}`]
+        );
+      }
+    }
+    await client.query('COMMIT');
     res.status(201).json({ message: 'Product added successfully' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Edit product endpoint (add new images optional)
+app.put('/api/products/:id', upload.array('images', 10), async (req, res) => {
+  const { id } = req.params;
+  const { name, description, price, category, best_seller } = req.body;
+  const isBestSeller = parseBoolean(best_seller, false);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE products SET name = $1, description = $2, price = $3, category = $4, best_seller = $5 WHERE id = $6',
+      [name, description, price, category, isBestSeller, id]
+    );
+    if (req.files && req.files.length) {
+      for (const file of req.files) {
+        await client.query(
+          'INSERT INTO product_images (product_id, image_url) VALUES ($1, $2)',
+          [id, `/uploads/${file.filename}`]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    res.json({ message: 'Product updated successfully' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Get all products, include all images in images array
+app.get('/api/products', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM products ORDER BY id DESC');
+    const products = result.rows;
+    for (let product of products) {
+      const imgs = await pool.query('SELECT image_url FROM product_images WHERE product_id = $1 ORDER BY id ASC', [product.id]);
+      product.images = imgs.rows.map(row => row.image_url);
+      // Ensure images is always an array, even if empty
+      if (!Array.isArray(product.images)) {
+        product.images = [];
+      }
+    }
+    res.json({ products });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/products', async (req, res) => {
+// Get a single product by id, include all images in images array
+app.get('/api/products/:id', async (req, res) => {
+  const { id } = req.params;
   try {
-    const result = await pool.query('SELECT * FROM products ORDER BY id DESC');
-    res.json({ products: result.rows });
+    const prodRes = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
+    if (prodRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    const product = prodRes.rows[0];
+    const imgs = await pool.query('SELECT image_url FROM product_images WHERE product_id = $1 ORDER BY id ASC', [id]);
+    product.images = imgs.rows.map(row => row.image_url);
+    // Ensure images is always an array, even if empty
+    if (!Array.isArray(product.images)) {
+      product.images = [];
+    }
+    res.json({ product });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -155,45 +231,6 @@ app.put('/api/users/:id', async (req, res) => {
       [name, email, id]
     );
     res.json({ message: 'Profile updated successfully' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/products/:id', async (req, res) => {
-  const { id } = req.params;
-  try {
-    const result = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Product not found' });
-    }
-    res.json({ product: result.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Update an existing product (optionally replacing image)
-app.put('/api/products/:id', upload.single('image'), async (req, res) => {
-  const { id } = req.params;
-  const { name, description, price, category, best_seller } = req.body;
-
-  try {
-    const existing = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
-    if (existing.rows.length === 0) {
-      return res.status(404).json({ error: 'Product not found' });
-    }
-
-    const current = existing.rows[0];
-    const image_url = req.file ? `/uploads/${req.file.filename}` : current.image_url;
-    const isBestSeller = parseBoolean(best_seller, current.best_seller);
-
-    await pool.query(
-      'UPDATE products SET name = $1, description = $2, price = $3, category = $4, image_url = $5, best_seller = $6 WHERE id = $7',
-      [name, description, price, category, image_url, isBestSeller, id]
-    );
-
-    res.json({ message: 'Product updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -215,6 +252,85 @@ app.patch('/api/products/:id/best-seller', async (req, res) => {
     res.json({ message: 'Best seller flag updated', best_seller: isBestSeller });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a product image
+app.delete('/api/products/:productId/images', async (req, res) => {
+  const { productId } = req.params;
+  let { imageUrl } = req.query;
+  
+  if (!imageUrl) {
+    return res.status(400).json({ error: 'imageUrl query parameter is required' });
+  }
+
+  // Decode the imageUrl in case it was URL encoded
+  try {
+    imageUrl = decodeURIComponent(imageUrl);
+  } catch (decodeErr) {
+    // If decoding fails, use the original value
+    console.log('Warning: Could not decode imageUrl, using original:', decodeErr.message);
+  }
+
+  try {
+    // Verify product exists
+    const productCheck = await pool.query('SELECT * FROM products WHERE id = $1', [productId]);
+    if (productCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    // Verify image exists for this product
+    const imageCheck = await pool.query(
+      'SELECT * FROM product_images WHERE product_id = $1 AND image_url = $2',
+      [productId, imageUrl]
+    );
+    if (imageCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Image not found for this product' });
+    }
+
+    // Delete from database
+    await pool.query(
+      'DELETE FROM product_images WHERE product_id = $1 AND image_url = $2',
+      [productId, imageUrl]
+    );
+
+    // Attempt to remove image file from filesystem
+    if (imageUrl) {
+      try {
+        // Remove leading slash and construct path relative to project root (one level up from server/)
+        const relativePath = imageUrl.replace(/^\//, '');
+        // Try multiple possible paths
+        const possiblePaths = [
+          path.join(__dirname, '..', relativePath), // If server is in server/ folder
+          path.join(process.cwd(), relativePath),   // If server runs from project root
+          path.resolve(relativePath)                // Absolute path if relativePath is already absolute
+        ];
+        
+        let fileDeleted = false;
+        for (const filePath of possiblePaths) {
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath); // Use sync version to ensure it completes
+            console.log('Successfully deleted file at:', filePath);
+            fileDeleted = true;
+            break;
+          }
+        }
+        
+        if (!fileDeleted) {
+          console.log('File not found at any of these paths:', possiblePaths);
+          console.log('Image URL was:', imageUrl);
+        }
+      } catch (fileErr) {
+        // Log but don't fail the request if file deletion fails
+        console.error('Error deleting file (non-critical):', fileErr.message);
+      }
+    }
+
+    res.json({ message: 'Image deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting image:', err);
+    console.error('Stack trace:', err.stack);
+    res.status(500).json({ error: err.message || 'Server error while deleting image' });
   }
 });
 

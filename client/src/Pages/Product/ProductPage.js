@@ -4,6 +4,8 @@ import './ProductPage.css';
 
 import Navbar from '../../Compnent/Navbar/Navbar';
 import { CartContext } from '../../CartContext';
+import leftArrowIcon from '../../assets/left_arrow_icon.png';
+import rightArrowIcon from '../../assets/right_arrow_icon.png';
 
 function ProductPage() {
   const { addToCart } = useContext(CartContext);
@@ -12,6 +14,7 @@ function ProductPage() {
   const [similar, setSimilar] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -56,6 +59,40 @@ function ProductPage() {
     fetchSimilar();
   }, [product]);
 
+  // Reset image index when product changes
+  useEffect(() => {
+    setCurrentImageIndex(0);
+  }, [product]);
+
+  // Get all product images - ensure we always return all images
+  const getProductImages = () => {
+    if (!product) return [];
+    
+    // Always prioritize the images array from the database
+    // This array contains all images from the product_images table
+    if (product.images && Array.isArray(product.images) && product.images.length > 0) {
+      return product.images;
+    }
+    
+    // Fallback to image_url only if images array is empty or doesn't exist
+    if (product.image_url) {
+      return [product.image_url];
+    }
+    
+    return [];
+  };
+
+  const images = getProductImages();
+  const currentImage = images[currentImageIndex];
+
+  const handlePreviousImage = () => {
+    setCurrentImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
+  };
+
+  const handleNextImage = () => {
+    setCurrentImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+  };
+
   let content;
   if (loading) {
     content = <div className="product-page-container">Loading...</div>;
@@ -73,11 +110,40 @@ function ProductPage() {
       {content || (
         <div className="product-page-container">
           <div className="product-page-card">
-            <img
-              src={product.image_url ? `http://localhost:5000${product.image_url}` : 'https://via.placeholder.com/400x300?text=No+Image'}
-              alt={product.name}
-              className="product-page-image"
-            />
+            <div className="product-image-container">
+              {currentImage && (
+                <img
+                  src={`http://localhost:5000${currentImage}`}
+                  alt={`${product.name} ${currentImageIndex + 1}`}
+                  className="product-main-image"
+                />
+              )}
+              {images.length > 0 && (
+                <div style={{ marginTop: '8px', fontSize: '14px', color: '#666' }}>
+                  Image {currentImageIndex + 1} of {images.length}
+                </div>
+              )}
+              {images.length > 1 && (
+                <div className="product-image-navigation">
+                  <button 
+                    className="image-nav-button image-nav-button-left"
+                    onClick={handlePreviousImage}
+                    aria-label="Previous image"
+                    type="button"
+                  >
+                    <img src={leftArrowIcon} alt="Previous" className="arrow-icon" onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '←'; }} />
+                  </button>
+                  <button 
+                    className="image-nav-button image-nav-button-right"
+                    onClick={handleNextImage}
+                    aria-label="Next image"
+                    type="button"
+                  >
+                    <img src={rightArrowIcon} alt="Next" className="arrow-icon" onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '→'; }} />
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="product-page-details">
               <h2>{product.name}</h2>
               <p className="product-page-category">{product.category}</p>
@@ -85,14 +151,18 @@ function ProductPage() {
               <span className="product-page-price">₹{product.price}</span>
               <button
                 className="product-page-addcart"
-                onClick={() =>
+                onClick={() => {
+                  const productImage = images.length > 0 ? images[0] : product.image_url || '';
+                  const imageUrl = productImage
+                    ? `http://localhost:5000${productImage}`
+                    : 'https://via.placeholder.com/80';
                   addToCart({
                     id: product.id,
                     name: product.name,
                     price: product.price,
-                    image: product.image_url ? `http://localhost:5000${product.image_url}` : 'https://via.placeholder.com/80',
-                  })
-                }
+                    image: imageUrl,
+                  });
+                }}
               >
                 Add to Cart
               </button>
@@ -102,15 +172,23 @@ function ProductPage() {
             <div className="similar-products-section">
               <h3>Similar Products</h3>
               <div className="similar-products-grid">
-                {similar.map((p) => (
-                  <Link to={`/product/${p.id}`} key={p.id} className="product-link">
-                    <div className="product-card">
-                      <img src={p.image_url ? `http://localhost:5000${p.image_url}` : 'https://via.placeholder.com/260x180?text=No+Image'} alt={p.name} />
-                      <h4>{p.name}</h4>
-                      <span>₹{p.price}</span>
-                    </div>
-                  </Link>
-                ))}
+                {similar.map((p) => {
+                  const similarImage = p.images && p.images.length > 0
+                    ? p.images[0]
+                    : p.image_url || '';
+                  const similarImageUrl = similarImage
+                    ? `http://localhost:5000${similarImage}`
+                    : 'https://via.placeholder.com/260x180?text=No+Image';
+                  return (
+                    <Link to={`/product/${p.id}`} key={p.id} className="product-link">
+                      <div className="product-card">
+                        <img src={similarImageUrl} alt={p.name} />
+                        <h4>{p.name}</h4>
+                        <span>₹{p.price}</span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           )}

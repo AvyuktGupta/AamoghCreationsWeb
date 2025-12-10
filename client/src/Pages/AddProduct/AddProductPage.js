@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../../Compnent/Navbar/Navbar';
 import './AddProductPage.css';
 
@@ -12,7 +13,9 @@ const initialForm = {
 
 function AddProductPage() {
   const [form, setForm] = useState(initialForm);
-  const [image, setImage] = useState(null);
+  // Track two types: server images (image URLs) and local images (File objects)
+  const [serverImages, setServerImages] = useState([]);
+  const [images, setImages] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -20,6 +23,7 @@ function AddProductPage() {
   const [error, setError] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [filter, setFilter] = useState('');
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchProducts();
@@ -48,16 +52,20 @@ function AddProductPage() {
     setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
   };
 
+  // Images input handler (add to new local images)
   const handleImageChange = (e) => {
-    setImage(e.target.files[0]);
+    setImages(Array.from(e.target.files));
   };
 
+  // On reset/resetForm
   const resetForm = () => {
     setForm(initialForm);
-    setImage(null);
+    setImages([]);
+    setServerImages([]);
     setEditingId(null);
   };
 
+  // On submit, send only new images
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage('');
@@ -74,9 +82,7 @@ function AddProductPage() {
     formData.append('price', form.price);
     formData.append('category', form.category);
     formData.append('best_seller', form.best_seller);
-    if (image) {
-      formData.append('image', image);
-    }
+    images.forEach((img) => formData.append('images', img)); // only new images
 
     const method = editingId ? 'PUT' : 'POST';
     const url = editingId
@@ -104,7 +110,8 @@ function AddProductPage() {
     }
   };
 
-  const startEdit = (product) => {
+  // Editing logic
+  const startEdit = async (product) => {
     setEditingId(product.id);
     setForm({
       name: product.name || '',
@@ -113,7 +120,46 @@ function AddProductPage() {
       category: product.category || '',
       best_seller: product.best_seller || false,
     });
-    setImage(null);
+    setImages([]); // local new files
+    
+    // First, get images from the product object passed in (immediate fallback)
+    let initialImages = [];
+    if (product.images && Array.isArray(product.images) && product.images.length > 0) {
+      initialImages = [...product.images];
+    }
+    if (product.image_url && !initialImages.includes(product.image_url)) {
+      initialImages = [product.image_url, ...initialImages];
+    }
+    
+    // Fetch the product individually to ensure we have all images
+    try {
+      const response = await fetch(`http://localhost:5000/api/products/${product.id}`);
+      const data = await response.json();
+      if (response.ok && data.product) {
+        let productImages = data.product.images && Array.isArray(data.product.images) 
+          ? data.product.images 
+          : [];
+        
+        // Also include image_url if it exists and is not already in the images array
+        if (data.product.image_url && data.product.image_url.trim() !== '' && !productImages.includes(data.product.image_url)) {
+          productImages = [data.product.image_url, ...productImages];
+        }
+        
+        // If we still have no images, use the initial images from the product list
+        if (productImages.length === 0 && initialImages.length > 0) {
+          productImages = initialImages;
+        }
+        
+        setServerImages(productImages);
+      } else {
+        // Use initial images from product list
+        setServerImages(initialImages);
+      }
+    } catch (err) {
+      // Use initial images from product list
+      setServerImages(initialImages);
+    }
+    
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -173,6 +219,39 @@ function AddProductPage() {
     }
   };
 
+  const handleDeleteImage = async (imageUrl) => {
+    if (!editingId) return;
+    
+    const confirmDelete = window.confirm('Delete this image?');
+    if (!confirmDelete) return;
+
+    setError('');
+    setMessage('');
+    try {
+      // URL encode the imageUrl to handle special characters like /
+      const encodedImageUrl = encodeURIComponent(imageUrl);
+      const response = await fetch(
+        `http://localhost:5000/api/products/${editingId}/images?imageUrl=${encodedImageUrl}`,
+        {
+          method: 'DELETE',
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || 'Failed to delete image');
+      } else {
+        // Remove the image from the serverImages state
+        setServerImages((prev) => prev.filter((url) => url !== imageUrl));
+        setMessage('Image deleted successfully');
+        // Refresh the products list to reflect the change
+        await fetchProducts();
+      }
+    } catch (err) {
+      console.error('Error deleting image:', err);
+      setError('Server error while deleting image.');
+    }
+  };
+
   const filteredProducts = products.filter((p) => {
     if (!filter.trim()) return true;
     const term = filter.toLowerCase();
@@ -181,6 +260,16 @@ function AddProductPage() {
       (p.category && p.category.toLowerCase().includes(term))
     );
   });
+
+  // Row navigation handler
+  const handleProductClick = (productId, e) => {
+    // Prevent navigating if Edit or Delete button was clicked
+    if (
+      e.target.closest('.actions') ||
+      e.target.closest('input')
+    ) return;
+    navigate(`/product/${productId}`);
+  };
 
   return (
     <>
@@ -249,12 +338,65 @@ function AddProductPage() {
               </div>
             </div>
             <div className="form-row">
-              <label>Image</label>
-              <input type="file" accept="image/*" onChange={handleImageChange} />
+              <label>Images</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                multiple
+              />
+              {images.length > 0 && (
+                <div style={{ display: 'flex', gap: '8px', margin: '8px 0', flexWrap: 'wrap' }}>
+                  {images.map((img, idx) => (
+                    <img
+                      key={"new-" + idx}
+                      src={URL.createObjectURL(img)}
+                      alt={`New Preview ${idx}`}
+                      style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '5px' }}
+                    />
+                  ))}
+                </div>
+              )}
               {editingId && (
-                <p className="helper-text">Leave empty to keep the current image.</p>
+                <p className="helper-text">Leave empty to keep the current images.</p>
               )}
             </div>
+            {editingId && (
+              <div className="form-row">
+                <label>Current Product Images</label>
+                {serverImages.length > 0 ? (
+                  <div className="product-images-display">
+                    {serverImages.map((imgUrl, idx) => (
+                      <div key={`existing-img-${idx}`} className="product-image-item">
+                        <div className="product-image-wrapper">
+                          <img
+                            src={`http://localhost:5000${imgUrl}`}
+                            alt={`Product image ${idx + 1}`}
+                            className="product-image-preview"
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="delete-image-btn"
+                            onClick={() => handleDeleteImage(imgUrl)}
+                            aria-label="Delete image"
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <span className="image-index">Image {idx + 1}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="helper-text" style={{ marginTop: '8px' }}>
+                    No images found for this product.
+                  </p>
+                )}
+              </div>
+            )}
             <div className="form-row best-seller-row">
               <label htmlFor="best_seller">Best Seller</label>
               <label className="toggle">
@@ -305,34 +447,47 @@ function AddProductPage() {
                 <span>Actions</span>
               </div>
               {filteredProducts.map((product) => (
-                <div className="product-row" key={product.id}>
+                <div
+                  className="product-row"
+                  key={product.id}
+                >
                   <div className="product-main">
                     <img
                       src={
-                        product.image_url
+                        (product.images && product.images.length > 0)
+                          ? `http://localhost:5000${product.images[0]}`
+                          : product.image_url
                           ? `http://localhost:5000${product.image_url}`
                           : 'https://via.placeholder.com/64?text=No+Image'
                       }
                       alt={product.name}
+                      style={{ cursor: 'pointer' }}
+                      onClick={(e) => handleProductClick(product.id, e)}
                     />
                     <div>
-                      <p className="product-name">{product.name}</p>
+                      <p
+                        className="product-name"
+                        style={{ cursor: 'pointer', margin: 0 }}
+                        onClick={(e) => handleProductClick(product.id, e)}
+                      >
+                        {product.name}
+                      </p>
                       <p className="product-description">{product.description}</p>
                     </div>
                   </div>
                   <span className="product-pill">{product.category || 'Uncategorised'}</span>
                   <span className="product-price">₹{product.price}</span>
-                      <div className="best-seller-toggle">
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={!!product.best_seller}
-                            onChange={() => toggleBestSeller(product)}
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                        <span className="toggle-label">{product.best_seller ? 'On' : 'Off'}</span>
-                      </div>
+                  <div className="best-seller-toggle">
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={!!product.best_seller}
+                        onChange={() => toggleBestSeller(product)}
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                    <span className="toggle-label">{product.best_seller ? 'On' : 'Off'}</span>
+                  </div>
                   <div className="actions">
                     <button className="ghost-btn" onClick={() => startEdit(product)}>
                       Edit

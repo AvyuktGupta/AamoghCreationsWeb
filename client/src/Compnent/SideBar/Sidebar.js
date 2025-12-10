@@ -3,7 +3,7 @@ import './SideBar.css';
 import hambergerIcon from '../../assets/hamberger_menu_icon.png';
 
 function Sidebar() {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
 
   const toggleSidebar = () => {
     setIsOpen((prev) => !prev);
@@ -46,5 +46,4 @@ function Sidebar() {
 }
 
 export default Sidebar;
-
 

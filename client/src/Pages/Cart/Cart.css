@@ -188,3 +188,17 @@
     font-size: 20px;
     margin: 44px 0;
   }
+
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.13s;
+}
+.clickable-row:hover {
+  background: #f3f4f6;
+}
+
+.disabled-qty-btn {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed !important;
+}

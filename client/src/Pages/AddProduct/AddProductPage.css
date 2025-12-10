@@ -187,6 +187,14 @@
   border-radius: 10px;
 }
 
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.clickable-row:hover {
+  background: #f3f4f6;
+}
+
 @media (max-width: 840px) {
   .product-table-head {
     display: none;
@@ -336,4 +344,79 @@
 .toggle-label {
   font-weight: 600;
   color: #374151;
+}
+
+.product-images-display {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px;
+  background: #f9fafb;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.product-image-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.product-image-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.product-image-preview {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid #d1d5db;
+  background: #fff;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.product-image-preview:hover {
+  border-color: #4e7ad6;
+  transform: scale(1.02);
+}
+
+.delete-image-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(185, 28, 28, 0.9);
+  color: #ffffff;
+  border: none;
+  font-size: 18px;
+  font-weight: bold;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.delete-image-btn:hover {
+  background: rgba(185, 28, 28, 1);
+  transform: scale(1.1);
+}
+
+.delete-image-btn:active {
+  transform: scale(0.95);
+}
+
+.image-index {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
 }
