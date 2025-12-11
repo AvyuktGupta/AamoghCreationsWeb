@@ -15,10 +15,24 @@ const ensureSchema = async () => {
       name TEXT NOT NULL,
       description TEXT,
       price NUMERIC(10,2) NOT NULL DEFAULT 0,
+      old_price NUMERIC(10,2),
       image_url TEXT,
       category TEXT,
       best_seller BOOLEAN DEFAULT false
     )
+  `);
+  
+  // Add old_price column if it doesn't exist (for existing databases)
+  await pool.query(`
+    DO $$ 
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns 
+        WHERE table_name = 'products' AND column_name = 'old_price'
+      ) THEN
+        ALTER TABLE products ADD COLUMN old_price NUMERIC(10,2);
+      END IF;
+    END $$;
   `);
 
   // Create product_images table
@@ -124,14 +138,15 @@ app.use('/uploads', express.static('uploads'));
 
 // Add product endpoint with multiple image uploads
 app.post('/api/products', upload.array('images', 10), async (req, res) => {
-  const { name, description, price, category, best_seller } = req.body;
+  const { name, description, price, old_price, category, best_seller } = req.body;
   const isBestSeller = parseBoolean(best_seller, false);
+  const oldPrice = old_price && old_price.trim() !== '' ? old_price : null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const insertResult = await client.query(
-      'INSERT INTO products (name, description, price, category, best_seller) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [name, description, price, category, isBestSeller]
+      'INSERT INTO products (name, description, price, old_price, category, best_seller) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [name, description, price, oldPrice, category, isBestSeller]
     );
     const productId = insertResult.rows[0].id;
     if (req.files && req.files.length) {
@@ -155,14 +170,15 @@ app.post('/api/products', upload.array('images', 10), async (req, res) => {
 // Edit product endpoint (add new images optional)
 app.put('/api/products/:id', upload.array('images', 10), async (req, res) => {
   const { id } = req.params;
-  const { name, description, price, category, best_seller } = req.body;
+  const { name, description, price, old_price, category, best_seller } = req.body;
   const isBestSeller = parseBoolean(best_seller, false);
+  const oldPrice = old_price && old_price.trim() !== '' ? old_price : null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      'UPDATE products SET name = $1, description = $2, price = $3, category = $4, best_seller = $5 WHERE id = $6',
-      [name, description, price, category, isBestSeller, id]
+      'UPDATE products SET name = $1, description = $2, price = $3, old_price = $4, category = $5, best_seller = $6 WHERE id = $7',
+      [name, description, price, oldPrice, category, isBestSeller, id]
     );
     if (req.files && req.files.length) {
       for (const file of req.files) {

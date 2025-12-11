@@ -131,7 +131,6 @@ function LoginPage() {
             </p>
           </>
         ) : (
-
           <>
             <h2>Log In</h2>
             <form className="login-form" onSubmit={handleLogin}>

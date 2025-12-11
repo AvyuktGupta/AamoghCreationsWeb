@@ -49,8 +49,6 @@
   }
 }
 
-/* --- existing styles below --- */
-
 html {
   scroll-behavior: smooth;
 }
@@ -143,13 +141,53 @@ html {
     color: #555;
     margin-bottom: 10px;
   }
-  
-  .product-card span {
+
+  .product-card .product-price-container {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: nowrap !important;
+  }
+
+  .product-card .product-price-container .product-old-price {
+    font-size: 0.95rem;
+    color: #9ca3af;
+    text-decoration: line-through;
+    white-space: nowrap;
+    display: block !important;
+    margin-bottom: 0 !important;
+  }
+
+  .product-card .product-price-container .product-new-price {
     font-weight: bold;
     color: #1976d2;
-    font-size: 1.1rem;
+    font-size: 1.06875rem;
+    white-space: nowrap;
+    display: block !important;
+    margin-bottom: 0 !important;
+  }
+
+  .product-card .product-new-price {
+    font-weight: bold;
+    color: #1976d2;
+    font-size: 1.06875rem;
+    white-space: nowrap;
     display: block;
     margin-bottom: 10px;
+  }
+
+  .product-card .product-price-container .discount-badge-small {
+    background-color: #dc2626;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    display: block !important;
+    white-space: nowrap;
+    margin-bottom: 0 !important;
   }
   
   .product-card button {

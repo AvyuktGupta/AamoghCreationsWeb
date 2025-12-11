@@ -93,6 +93,12 @@ function ProductPage() {
     setCurrentImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
   };
 
+  // Calculate discount percentage
+  const calculateDiscount = (oldPrice, newPrice) => {
+    if (!oldPrice || oldPrice <= 0 || !newPrice || newPrice <= 0) return 0;
+    return Math.round(((oldPrice - newPrice) / oldPrice) * 100);
+  };
+
   let content;
   if (loading) {
     content = <div className="product-page-container">Loading...</div>;
@@ -148,7 +154,21 @@ function ProductPage() {
               <h2>{product.name}</h2>
               <p className="product-page-category">{product.category}</p>
               <p className="product-page-description">{product.description}</p>
-              <span className="product-page-price">₹{product.price}</span>
+              <div className="product-page-price-container">
+                {product.old_price && product.old_price > 0 ? (
+                  <div className="product-page-price-with-discount">
+                    <div className="product-page-price-row">
+                      <span className="product-page-old-price">₹{product.old_price}</span>
+                      {calculateDiscount(product.old_price, product.price) > 0 && (
+                        <span className="discount-badge">{calculateDiscount(product.old_price, product.price)}% OFF</span>
+                      )}
+                    </div>
+                    <span className="product-page-price">₹{product.price}</span>
+                  </div>
+                ) : (
+                  <span className="product-page-price">₹{product.price}</span>
+                )}
+              </div>
               <button
                 className="product-page-addcart"
                 onClick={() => {
@@ -184,7 +204,19 @@ function ProductPage() {
                       <div className="product-card">
                         <img src={similarImageUrl} alt={p.name} />
                         <h4>{p.name}</h4>
-                        <span>₹{p.price}</span>
+                        {p.old_price && p.old_price > 0 ? (
+                          <div className="product-price-container">
+                            <div className="product-price-row">
+                              <span className="product-old-price">₹{p.old_price}</span>
+                              {calculateDiscount(p.old_price, p.price) > 0 && (
+                                <span className="discount-badge-small">{calculateDiscount(p.old_price, p.price)}% OFF</span>
+                              )}
+                            </div>
+                            <span className="product-new-price">₹{p.price}</span>
+                          </div>
+                        ) : (
+                          <span>₹{p.price}</span>
+                        )}
                       </div>
                     </Link>
                   );

@@ -80,6 +80,41 @@
   background: #0d47a1;
 }
 
+.product-price-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.product-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.product-old-price {
+  font-size: 0.9rem;
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+.product-new-price {
+  font-weight: bold;
+  color: #1976d2;
+  font-size: 1rem;
+}
+
+.discount-badge-small {
+  background-color: #dc2626;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  display: inline-block;
+}
+
 @media (max-width: 700px) {
   .search-content {
     margin: 12px auto 32px;

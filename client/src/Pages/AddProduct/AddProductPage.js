@@ -7,6 +7,7 @@ const initialForm = {
   name: '',
   description: '',
   price: '',
+  old_price: '',
   category: '',
   best_seller: false,
 };
@@ -80,6 +81,7 @@ function AddProductPage() {
     formData.append('name', form.name);
     formData.append('description', form.description);
     formData.append('price', form.price);
+    formData.append('old_price', form.old_price || '');
     formData.append('category', form.category);
     formData.append('best_seller', form.best_seller);
     images.forEach((img) => formData.append('images', img)); // only new images
@@ -117,6 +119,7 @@ function AddProductPage() {
       name: product.name || '',
       description: product.description || '',
       price: product.price || '',
+      old_price: product.old_price || '',
       category: product.category || '',
       best_seller: product.best_seller || false,
     });
@@ -246,10 +249,9 @@ function AddProductPage() {
         // Refresh the products list to reflect the change
         await fetchProducts();
       }
-    } catch (err) {
-      console.error('Error deleting image:', err);
-      setError('Server error while deleting image.');
-    }
+      } catch (err) {
+        setError('Server error while deleting image.');
+      }
   };
 
   const filteredProducts = products.filter((p) => {
@@ -314,7 +316,7 @@ function AddProductPage() {
             </div>
             <div className="form-two-cols">
               <div className="form-row">
-                <label>Price (₹) *</label>
+                <label>New Price (₹) *</label>
                 <input
                   type="number"
                   name="price"
@@ -326,16 +328,29 @@ function AddProductPage() {
                 />
               </div>
               <div className="form-row">
-                <label>Category *</label>
+                <label>Old Price (₹)</label>
                 <input
-                  type="text"
-                  name="category"
-                  value={form.category}
+                  type="number"
+                  name="old_price"
+                  value={form.old_price}
                   onChange={handleChange}
-                  placeholder="Saree / Bedsheet"
-                  required
+                  min="0"
+                  step="0.01"
+                  placeholder="Optional - for discount display"
                 />
+                <p className="helper-text">Leave empty if no discount</p>
               </div>
+            </div>
+            <div className="form-row">
+              <label>Category *</label>
+              <input
+                type="text"
+                name="category"
+                value={form.category}
+                onChange={handleChange}
+                placeholder="Saree / Bedsheet"
+                required
+              />
             </div>
             <div className="form-row">
               <label>Images</label>

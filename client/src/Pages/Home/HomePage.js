@@ -49,6 +49,12 @@ function HomePage() {
 
   const { addToCart } = useContext(CartContext);
 
+  // Calculate discount percentage
+  const calculateDiscount = (oldPrice, newPrice) => {
+    if (!oldPrice || oldPrice <= 0 || !newPrice || newPrice <= 0) return 0;
+    return Math.round(((oldPrice - newPrice) / oldPrice) * 100);
+  };
+
   const handleShopNowClick = (e) => {
     e.preventDefault();
     const productsSection = document.getElementById('products');
@@ -94,7 +100,7 @@ function HomePage() {
             </div>
           </section>
 
-          <hr className="section-divider" />
+          <hr />
 
           <section className="products-section" id="products">
             <h2>Featured Products</h2>
@@ -121,7 +127,17 @@ function HomePage() {
                           <img src={imageUrl} alt={product.name} />
                           <h3>{product.name}</h3>
                           <p>{product.description}</p>
-                          <span>₹{product.price}</span>
+                          {product.old_price && product.old_price > 0 ? (
+                            <div className="product-price-container">
+                              <span className="product-new-price">₹{product.price}</span>
+                              <span className="product-old-price">₹{product.old_price}</span>
+                              {calculateDiscount(product.old_price, product.price) > 0 && (
+                                <span className="discount-badge-small">{calculateDiscount(product.old_price, product.price)}% OFF</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="product-new-price">₹{product.price}</span>
+                          )}
                           <button onClick={e => { e.preventDefault(); addToCart({
                             id: product.id,
                             name: product.name,
